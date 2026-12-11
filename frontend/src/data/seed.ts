@@ -144,6 +144,12 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "绘制元素": "product-grid", "绘制时刻": "2500", "屏幕占比": "60%",
       "登记编号": "FCP-0004", "负责人": "王鹏", "生效版本": "v2.4.0", "附注": "商品网格绘制偏慢"
     },
+    {
+      "id": 5, "status": "已确认", "pending": false, "abnormal": false,
+      "绘制元素": "workbench-first-screen", "绘制时刻": "1180", "屏幕占比": "72%",
+      "登记编号": "FCP-0005", "负责人": "王鹏", "生效版本": "v2.4.1",
+      "附注": "工作台原访问首次可见阶段P1实测首帧，已取证并出具首绘意见；关联可见阶段核对案件 CASE-VIS-FCP-01 / 证据 FRAME-CASE-ORIG-FCP（图册后退回访P3缓存恢复不得沿用此时刻）"
+    },
   ],
   "lcp": [
     {
@@ -390,6 +396,12 @@ export const SEED_ROWS: Record<string, EntryRow[]> = {
       "id": 4, "status": "待确认", "pending": true, "abnormal": false,
       "指标名称": "TTI", "预设阈值": "3800", "达标判定": "未达标",
       "登记编号": "THRE-0004", "负责人": "王鹏", "生效版本": "v2.4.0", "附注": "TTI 7500ms严重未达标"
+    },
+    {
+      "id": 5, "status": "待确认", "pending": true, "abnormal": false,
+      "指标名称": "FCP", "预设阈值": "1800", "达标判定": "达标",
+      "登记编号": "THRE-0005", "负责人": "王鹏", "生效版本": "v2.4.1",
+      "附注": "可见阶段复核案件 CASE-VIS-FCP-01：原访问P1实际可见首帧1180ms归属P1且达标；图册后退回访P3为缓存恢复、无有效新帧，发布人发起核验后按两条路径处理"
     },
   ],
   "export": [

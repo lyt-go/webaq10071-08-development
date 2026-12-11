@@ -70,3 +70,30 @@ npm run build
 - 状态流转由 `local-service.ts` 统一落盘，模块级字段校验和动作规则在
   `frontend/src/domain/<模块>.ts`，共享页面不写业务判断。
 - 想回到初始数据：清掉浏览器里 `load-timeline:entries` 这一项，或调用 `resetModule(模块)`。
+
+## 可见阶段首帧核对（首次绘制 / 阈值监控）
+
+针对「工作台 → 现场路线图册（`desk.html`）→ 浏览器后退」中窗口
+可见 → 隐藏 → 再可见、后退可能命中 bfcache 的场景，新增按实际页面可见阶段核对首帧的能力：
+
+- 入口：`/fcp`（首次绘制）页头「按可见阶段核对首帧」与每行「阶段核对」；
+  `/threshold`（阈值监控）页头「发起可见阶段核验」与 FCP 行的「阈值复核」。
+  两个页面共用同一个核对面板 `src/components/FirstFrameReviewPanel.vue`，状态经 localStorage 共享。
+- 领域规则在 `src/domain/visibility-phase.ts`：阶段（P1 原访问可见 / P2 隐藏 /
+  P3 回访缓存恢复可见）、首帧证据归属、阈值判定与两条核验路径。
+- 持久化键：`load-timeline:visibility-case:v1`（核对案件：时间线、证据、意见、核验单、审计）
+  与 `load-timeline:visibility-live:v1`（探针实时轨迹）。首次打开播种题述案件
+  `CASE-VIS-FCP-01`（原访问 `FCP-0005` / `THRE-0005`，P1 实测 1180ms；
+  回访 P3 缓存恢复无有效新帧，回访意见 `RV-0001` 未签出）。
+- 实时探针 `src/metrics/visibility-probe.ts` 随文档启动，记录 `visibilitychange`、
+  `pageshow(persisted)` 与 paint 条目；不使用 buffered 重放，bfcache 恢复不产生新候选，
+  也绝不自动改写 `fcp` 业务记录。
+- 发布人两条互斥路径：
+  1. 以「原画面确实已见」的事实签出范围明确的回访意见（只引用 P1 已取证测量，
+     不把 1180ms 当本轮新首帧，候选仍为缺失）；
+  2. 保留「待核」，待回访阶段出现真正新画面后登记独立候选并确认，
+     确认时在 `fcp` 模块生成与 `FCP-0005` 分离的新记录（如 `FCP-0006`）。
+- 「历史意见」弹窗为只读取证查看，不调用任何导出/下载；面板内「重置核对案件」可回到初始场景。
+- 浏览器控制台/自动化可用 `window.__fcpVisibilityReview` 读取案件与实时轨迹、
+  执行两条流转或注入一次确定性的缓存恢复阶段。
+

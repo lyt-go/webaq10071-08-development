@@ -45,7 +45,72 @@ export function createEntry(key: string, values: Record<string, string>): Action
     abnormal: false,
   }
   saveRows(key, [...rows, entry])
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('load-timeline:entries-changed'))
+  }
   return { ok: true, message: `${meta.entity}已登记` }
+}
+
+export interface RevisitFrameInput {
+  element: string
+  timeMs: number
+  ratio: string
+  owner?: string
+  version?: string
+  note: string
+  reviewCaseId: string
+  phaseId: string
+  frameEvidenceId: string
+}
+
+export interface RevisitFrameResult extends ActionResult {
+  id?: number
+  code?: string
+}
+
+/**
+ * 可见阶段核对路径二：为「回访阶段真正出现的新画面」登记一条独立 FCP 记录。
+ * 与原访问 FCP-0005 分别立账，并把案件/阶段/证据链作为附加字段落盘；
+ * 不会读取或复用旧首绘时刻。新记录初始为「待确认」，可继续走统一状态流转。
+ */
+export function registerRevisitFcpFrame(input: RevisitFrameInput): RevisitFrameResult {
+  const key = 'fcp'
+  const meta = moduleMeta(key)
+  const values: Record<string, string> = {
+    绘制元素: input.element.trim(),
+    绘制时刻: String(Math.round(input.timeMs)),
+    屏幕占比: input.ratio.trim() || '—',
+  }
+  const missing = domainFor(key).validate(values)
+  if (missing.length) {
+    return { ok: false, message: `校验未通过：${missing.join('、')}` }
+  }
+  const rows = listRows(key)
+  const id = Math.max(0, ...rows.map((row) => Number(row.id) || 0)) + 1
+  const code = `FCP-${String(id).padStart(4, '0')}`
+  const entry: EntryRow = {
+    id,
+    绘制元素: values['绘制元素'],
+    绘制时刻: values['绘制时刻'],
+    屏幕占比: values['屏幕占比'],
+    登记编号: code,
+    负责人: input.owner?.trim() || '发布人',
+    生效版本: input.version?.trim() || 'v2.4.1',
+    附注: input.note,
+    status: meta.statuses[1],
+    pending: true,
+    abnormal: false,
+    // 跨模块证据链（不在通用表格列中展示，但随记录持久化、可被核对面板查回）。
+    核对案件: input.reviewCaseId,
+    归属阶段: input.phaseId,
+    访问轮次: 'revisit',
+    帧证据: input.frameEvidenceId,
+  }
+  saveRows(key, [...rows, entry])
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('load-timeline:entries-changed'))
+  }
+  return { ok: true, message: `回访新首帧已登记为 ${code}（待确认）`, id, code }
 }
 
 export function runAction(key: string, id: number, action: string): ActionResult {

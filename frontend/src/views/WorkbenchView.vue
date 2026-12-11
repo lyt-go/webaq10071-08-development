@@ -9,6 +9,24 @@
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
+        <button
+          v-if="meta.key === 'fcp'"
+          class="btn vr-entry-btn"
+          data-testid="fcp-visibility-entry"
+          type="button"
+          @click="scrollToReview"
+        >
+          按可见阶段核对首帧
+        </button>
+        <button
+          v-if="meta.key === 'threshold'"
+          class="btn vr-entry-btn"
+          data-testid="threshold-visibility-entry"
+          type="button"
+          @click="scrollToReview"
+        >
+          发起可见阶段核验
+        </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
@@ -42,6 +60,10 @@
       <p style="margin: 0; font-size: 13px;">{{ domainStatsText }}</p>
     </div>
 
+    <div id="visibility-review-anchor" class="review-anchor" v-if="meta.key === 'fcp' || meta.key === 'threshold'">
+      <FirstFrameReviewPanel :context="meta.key === 'threshold' ? 'threshold' : 'fcp'" />
+    </div>
+
     <form class="filter-bar" @submit.prevent="reload">
       <label v-for="field in filterFields" :key="field" class="filter-item">
         <span>{{ field }}</span>
@@ -73,6 +95,24 @@
               @click="runAction(action, row)"
             >
               {{ action }}
+            </button>
+            <button
+              v-if="meta.key === 'fcp'"
+              class="link vr-row-check"
+              type="button"
+              :data-testid="`row-${row.id}-phase-check`"
+              @click="focusRowEvidence(row)"
+            >
+              阶段核对
+            </button>
+            <button
+              v-if="meta.key === 'threshold'"
+              class="link vr-row-check"
+              type="button"
+              :data-testid="`row-${row.id}-phase-review`"
+              @click="focusRowEvidence(row)"
+            >
+              阈值复核
             </button>
           </td>
         </tr>
@@ -108,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import {
   createEntry,
@@ -122,6 +162,7 @@ import {
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
 import { domainFor } from '@/domain'
+import FirstFrameReviewPanel from '@/components/FirstFrameReviewPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -270,6 +311,26 @@ async function resetCurrentModule() {
   }
 }
 
+function scrollToReview() {
+  const anchor = document.getElementById('visibility-review-anchor')
+  if (anchor) {
+    anchor.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
+/** 表格行上的「阶段核对 / 阈值复核」入口：把焦点交给可见阶段核对面板。 */
+function focusRowEvidence(row: EntryRow) {
+  scrollToReview()
+  const detail: Record<string, unknown> = {}
+  if (meta.key === 'fcp') detail.fcpEntryId = Number(row.id)
+  if (meta.key === 'threshold') detail.thresholdRowId = Number(row.id)
+  window.dispatchEvent(new CustomEvent('fcp-visibility-focus', { detail }))
+}
+
+function onEntriesChanged() {
+  void reload()
+}
+
 let requestNumber = 0
 async function reload() {
   const current = ++requestNumber
@@ -284,5 +345,12 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  void reload()
+  window.addEventListener('load-timeline:entries-changed', onEntriesChanged)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('load-timeline:entries-changed', onEntriesChanged)
+})
 </script>
